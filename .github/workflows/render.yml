@@ -96,7 +96,7 @@ jobs:
       - name: Install headless shell & WebGL deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libegl1 libgles2 libgl1 || true
           npx remotion browser ensure
 
       - uses: actions/download-artifact@v4
@@ -112,7 +112,7 @@ jobs:
           mkdir -p out
           npx remotion render build Preview out/chunk_${{ matrix.chunk.idx }}.mp4 \
             --frames=${{ matrix.chunk.start }}-${{ matrix.chunk.end }} \
-            --gl=angle \
+            --gl=swangle \
             --muted
 
       - uses: actions/upload-artifact@v4
