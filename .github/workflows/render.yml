@@ -1,4 +1,4 @@
-name: Render Video (Chunked)
+name: Render Short (Chunked)
 
 on:
   workflow_dispatch:
@@ -8,103 +8,149 @@ on:
         required: true
         default: '02_cotton_cash'
       look:
-        description: 'Light tier (lite or full)'
-        required: true
-        default: 'full'
+        description: 'Light tier'
         type: choice
         options:
           - full
           - lite
+        default: 'full'
       chunks:
         description: 'Number of parallel render chunks'
         required: true
-        default: '6'
+        default: '8'
 
 jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.calc.outputs.matrix }}
+      total_frames: ${{ steps.calc.outputs.total }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
+          node-version: 22
+          cache: npm
+
       - run: npm ci
+
       - name: Run hard gates
         env:
           VIDEO: ${{ inputs.video }}
+          REMOTION_LOOK: ${{ inputs.look }}
         run: npx tsx --tsconfig src/videos/${{ inputs.video }}/tsconfig.json src/engine/check/gates.ts
-      - name: Compute frame chunks
+
+      - name: Bundle Remotion project
+        env:
+          VIDEO: ${{ inputs.video }}
+          REMOTION_LOOK: ${{ inputs.look }}
+        run: npx remotion bundle src/index.ts --out-dir build
+
+      - name: Compute chunk matrix
         id: calc
         env:
           VIDEO: ${{ inputs.video }}
-          NUM_CHUNKS: ${{ inputs.chunks }}
+          CHUNKS: ${{ inputs.chunks }}
         run: |
-          MATRIX=$(npx tsx --tsconfig src/videos/${VIDEO}/tsconfig.json -e "
-            import {TOTAL} from './src/engine/core/clock';
-            const n = Math.max(1, Math.min(16, Number(process.env.NUM_CHUNKS) || 6));
-            const step = Math.ceil(TOTAL / n);
-            const out = [];
+          node -e '
+            const fs = require("fs");
+            const tl = fs.readFileSync(`src/videos/${process.env.VIDEO}/timeline.ts`, "utf8");
+            const m = tl.match(/OLD_TOTAL\s*=\s*(\d+)/);
+            const total = m ? Number(m[1]) : 1491;
+            const n = Math.max(1, Number(process.env.CHUNKS || 8));
+            const step = Math.ceil(total / n);
+            const chunks = [];
             for (let i = 0; i < n; i++) {
-              const s = i * step;
-              const e = Math.min(TOTAL - 1, (i + 1) * step - 1);
-              if (s <= e) out.push({ index: String(i).padStart(2, '0'), range: s + '-' + e });
+              const start = i * step;
+              const end = Math.min(total - 1, (i + 1) * step - 1);
+              if (start <= end) chunks.push({ idx: String(i).padStart(2, "0"), start, end });
             }
-            console.log(JSON.stringify(out));
-          ")
-          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `total=${total}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(chunks)}\n`);
+          '
 
-  render-chunk:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remotion-bundle
+          path: build
+          retention-days: 1
+
+  render_chunk:
     needs: plan
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         chunk: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
+          node-version: 22
+          cache: npm
+
       - run: npm ci
-      - name: Install Chromium dependencies
+
+      - name: Install headless shell & WebGL deps
         run: |
           sudo apt-get update
           sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
-      - name: Render chunk ${{ matrix.chunk.index }} (${{ matrix.chunk.range }})
+          npx remotion browser ensure
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: remotion-bundle
+          path: build
+
+      - name: Render chunk ${{ matrix.chunk.idx }} (${{ matrix.chunk.start }}-${{ matrix.chunk.end }})
         env:
           VIDEO: ${{ inputs.video }}
           REMOTION_LOOK: ${{ inputs.look }}
         run: |
           mkdir -p out
-          npx remotion render src/index.ts Preview "out/chunk_${{ matrix.chunk.index }}.mp4" \
-            --frames="${{ matrix.chunk.range }}" \
+          npx remotion render build Preview out/chunk_${{ matrix.chunk.idx }}.mp4 \
+            --frames=${{ matrix.chunk.start }}-${{ matrix.chunk.end }} \
             --gl=swiftshader \
-            --concurrency=2
+            --muted
+
       - uses: actions/upload-artifact@v4
         with:
-          name: chunk-${{ matrix.chunk.index }}
-          path: out/chunk_${{ matrix.chunk.index }}.mp4
+          name: chunk-${{ matrix.chunk.idx }}
+          path: out/chunk_${{ matrix.chunk.idx }}.mp4
+          retention-days: 1
 
-  stitch:
-    needs: render-chunk
+  merge:
+    needs: render_chunk
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
-          path: chunks
           pattern: chunk-*
+          path: chunks
           merge-multiple: true
-      - name: Stitch chunks with ffmpeg
+
+      - name: Concatenate chunks & mux voiceover
+        env:
+          VIDEO: ${{ inputs.video }}
+          LOOK: ${{ inputs.look }}
         run: |
           mkdir -p out
-          ls -1 chunks/chunk_*.mp4 | sort | sed "s|^|file '$PWD/|;s|$|'|" > list.txt
-          cat list.txt
-          ffmpeg -y -f concat -safe 0 -i list.txt -c copy "out/${{ inputs.video }}_${{ inputs.look }}.mp4"
+          ls -1 chunks/chunk_*.mp4 | sort | sed "s/^/file '/;s/$/'/" > chunks/list.txt
+          ffmpeg -y -f concat -safe 0 -i chunks/list.txt -c copy out/video_only.mp4
+          VOICE="public/${VIDEO}/voice.wav"
+          OUT="out/${VIDEO}_${LOOK}.mp4"
+          if [ -f "$VOICE" ]; then
+            ffmpeg -y -i out/video_only.mp4 -i "$VOICE" -c:v copy -c:a aac -b:a 192k -shortest "$OUT"
+          else
+            cp out/video_only.mp4 "$OUT"
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
-          name: final-${{ inputs.video }}-${{ inputs.look }}
+          name: final-video
           path: out/${{ inputs.video }}_${{ inputs.look }}.mp4
+          retention-days: 7
