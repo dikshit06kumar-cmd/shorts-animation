@@ -112,7 +112,7 @@ jobs:
           mkdir -p out
           npx remotion render build Preview out/chunk_${{ matrix.chunk.idx }}.mp4 \
             --frames=${{ matrix.chunk.start }}-${{ matrix.chunk.end }} \
-            --gl=swiftshader \
+            --gl=angle \
             --muted
 
       - uses: actions/upload-artifact@v4
