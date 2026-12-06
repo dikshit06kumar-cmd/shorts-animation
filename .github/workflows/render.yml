@@ -1,0 +1,110 @@
+name: Render Video (Chunked)
+
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: 'Video folder under src/videos/'
+        required: true
+        default: '02_cotton_cash'
+      look:
+        description: 'Light tier (lite or full)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - lite
+      chunks:
+        description: 'Number of parallel render chunks'
+        required: true
+        default: '6'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.calc.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run hard gates
+        env:
+          VIDEO: ${{ inputs.video }}
+        run: npx tsx --tsconfig src/videos/${{ inputs.video }}/tsconfig.json src/engine/check/gates.ts
+      - name: Compute frame chunks
+        id: calc
+        env:
+          VIDEO: ${{ inputs.video }}
+          NUM_CHUNKS: ${{ inputs.chunks }}
+        run: |
+          MATRIX=$(npx tsx --tsconfig src/videos/${VIDEO}/tsconfig.json -e "
+            import {TOTAL} from './src/engine/core/clock';
+            const n = Math.max(1, Math.min(16, Number(process.env.NUM_CHUNKS) || 6));
+            const step = Math.ceil(TOTAL / n);
+            const out = [];
+            for (let i = 0; i < n; i++) {
+              const s = i * step;
+              const e = Math.min(TOTAL - 1, (i + 1) * step - 1);
+              if (s <= e) out.push({ index: String(i).padStart(2, '0'), range: s + '-' + e });
+            }
+            console.log(JSON.stringify(out));
+          ")
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  render-chunk:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install Chromium dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+      - name: Render chunk ${{ matrix.chunk.index }} (${{ matrix.chunk.range }})
+        env:
+          VIDEO: ${{ inputs.video }}
+          REMOTION_LOOK: ${{ inputs.look }}
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Preview "out/chunk_${{ matrix.chunk.index }}.mp4" \
+            --frames="${{ matrix.chunk.range }}" \
+            --gl=swiftshader \
+            --concurrency=2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk.index }}
+          path: out/chunk_${{ matrix.chunk.index }}.mp4
+
+  stitch:
+    needs: render-chunk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+          pattern: chunk-*
+          merge-multiple: true
+      - name: Stitch chunks with ffmpeg
+        run: |
+          mkdir -p out
+          ls -1 chunks/chunk_*.mp4 | sort | sed "s|^|file '$PWD/|;s|$|'|" > list.txt
+          cat list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy "out/${{ inputs.video }}_${{ inputs.look }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-${{ inputs.video }}-${{ inputs.look }}
+          path: out/${{ inputs.video }}_${{ inputs.look }}.mp4
