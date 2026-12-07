@@ -25,10 +25,10 @@ const INK_DX = 0.005, INK_DY = 0.007;   // SHAPE: brush weight - ink is heavier 
 const LIMB = '#3a2a2c';                 // stick limbs (reference: dark sticks + ball hands)
 const LIMB_INK = 0.0105;                // limb/hand/foot outline (was 9 mm)
 
-export type Who = 'goldman' | 'woman' | 'man' | 'grandma' | 'youngman' | 'youngwoman' | 'shopper' | 'shopper2' | 'kid' | 'magee' | 'preacher' | 'rancher' | 'cop' | 'milo';
+export type Who = 'goldman' | 'woman' | 'man' | 'grandma' | 'youngman' | 'youngwoman' | 'shopper' | 'shopper2' | 'kid' | 'magee' | 'preacher' | 'rancher' | 'cop' | 'milo' | 'martin' | 'borra' | 'physician' | 'ferdinand' | 'judgeGrey' | 'judgeBrown';
 export type View = 'front' | 'side' | 'back';
 type HairStyle = 'part' | 'bob' | 'bun' | 'slick' | 'kid' | 'wave';
-type HatKind = 'fedora' | 'cloche' | 'cap' | 'boater';
+type HatKind = 'fedora' | 'cloche' | 'cap' | 'boater' | 'crown' | 'jester' | 'cylinder' | 'squarecap';
 type Outfit = 'suit' | 'vest' | 'overalls' | 'dress' | 'kid' | 'tee';
 export type Look = {
   skin: string; hair: string; hairStyle: HairStyle; hat?: HatKind; hatCol?: string; hatBand?: string;
@@ -51,6 +51,12 @@ export const LOOKS: Record<Who, Look> = {
   rancher: {skin: '#e2b48e', hair: '#6a4a2a', hairStyle: 'part', hat: 'fedora', hatCol: '#c89a5a', hatBand: '#6a3a1e', outfit: 'vest', main: '#8a5a32', second: '#e8d8b8', accent: '#b2391f', pants: '#4a5a7a', mustache: true, wide: 1.1, shoe: '#5a3a22'},
   cop: {skin: '#f0d0b2', hair: '#2a1f1a', hairStyle: 'part', hat: 'cap', hatCol: '#26324e', outfit: 'suit', main: '#2e3c62', second: '#e8eaf0', accent: '#d8b040', pants: '#26324e', mustache: true, shoe: '#16161c'},
   milo: {skin: '#f2d4b8', hair: '#2c221e', hairStyle: 'part', outfit: 'tee', main: '#3b6e75', second: '#f4ead6', accent: '#e0a040', pants: '#2e4c73', shoe: '#e8e4dc'},
+  martin: {skin: '#f4dcc6', hair: '#4a362a', hairStyle: 'part', hat: 'crown', hatCol: '#e8b93c', hatBand: '#b2391f', outfit: 'suit', main: '#7d4fc9', second: '#f5ecd8', accent: '#e8b93c', pants: '#4e2d8a', mustache: true, wide: 1.3, shoe: '#2a1d1a'},
+  borra: {skin: '#f2d6bd', hair: '#2a1f1a', hairStyle: 'kid', hat: 'jester', hatCol: '#f5c518', hatBand: '#d04628', outfit: 'vest', main: '#f5c518', second: '#d04628', accent: '#2fb5a6', pants: '#b58a10', shoe: '#4a2418'},
+  physician: {skin: '#f6e4d2', hair: '#3a3840', hairStyle: 'slick', hat: 'cylinder', hatCol: '#2a2a34', hatBand: '#2fb5a6', outfit: 'suit', main: '#2fb5a6', second: '#f4ead6', accent: '#231a17', pants: '#1e6e66', glasses: true, shoe: '#1a1618'},
+  ferdinand: {skin: '#f2d4b8', hair: '#2a1f1a', hairStyle: 'slick', hat: 'crown', hatCol: '#ffe45e', hatBand: '#2f5fd0', outfit: 'suit', main: '#2f5fd0', second: '#f8f4ea', accent: '#ffe45e', pants: '#1d3a8a', shoe: '#2a1d1a'},
+  judgeGrey: {skin: '#e8d4c2', hair: '#888a90', hairStyle: 'part', hat: 'squarecap', hatCol: '#4a4e56', hatBand: '#231a17', outfit: 'suit', main: '#9aa0a8', second: '#e8e8ec', accent: '#4a4e56', pants: '#5c6068', shoe: '#1e1c20'},
+  judgeBrown: {skin: '#e8d0ba', hair: '#4a3828', hairStyle: 'part', hat: 'squarecap', hatCol: '#3a2818', hatBand: '#231a17', outfit: 'suit', main: '#6b4a2e', second: '#ebe0cc', accent: '#3a2818', pants: '#47311e', shoe: '#231a17'},
 };
 
 // ---------- SHAPE language per character (see review_shape/SHAPE_GUIDE.md) ----------
@@ -73,6 +79,12 @@ export const SHAPES: Record<Who, Shape> = {   // FACES: all heads are balls now 
   rancher:    {w: 1.05, h: 0.97, jaw: 0.14, sq: 2.45, sk: 0.03, lean: 0.018, tilt: 0.16},    // wide square jaw
   cop:        {w: 1.03, h: 0.98, jaw: 0.1, sq: 2.35, sk: 0.0, lean: 0.0, tilt: 0.0},         // square jaw, upright
   milo:       {w: 1.01, h: 0.99, jaw: -0.02, sq: 2.15, sk: 0.03, lean: -0.015, tilt: 0.0},    // casual egg, slight tilt
+  martin:     {w: 1.08, h: 0.96, jaw: 0.16, sq: 2.35, sk: 0.02, lean: 0.02, tilt: 0.16},       // widest royal dumpling, lopsided crown
+  borra:      {w: 0.98, h: 1.0, jaw: -0.05, sq: 2.05, sk: 0.04, lean: -0.022, tilt: -0.14},    // narrow nimble jester
+  physician:  {w: 0.97, h: 1.02, jaw: -0.04, sq: 2.25, sk: -0.02, lean: 0.01, tilt: 0.04},     // tall serious
+  ferdinand:  {w: 1.02, h: 0.99, jaw: 0.06, sq: 2.3, sk: 0.0, lean: 0.0, tilt: 0.0},           // upright royal
+  judgeGrey:  {w: 1.02, h: 0.98, jaw: 0.08, sq: 2.35, sk: 0.0, lean: 0.0, tilt: 0.0},          // stiff judge
+  judgeBrown: {w: 1.03, h: 0.98, jaw: 0.1, sq: 2.35, sk: -0.02, lean: 0.0, tilt: 0.0},         // stiff judge
 };
 type Pt = [number, number];
 /** filled brush stroke along a quadratic curve p0-c-p1 with width w0 -> wm (middle) -> w1 (pointed or blunt ends) */
@@ -611,6 +623,28 @@ export function hatTex(who: Who, view: View): PartTex | null {
       if (sd) { g.moveTo(rx * 0.2, by + 0.015); g.lineTo(rx * 1.5, by + 0.07); g.quadraticCurveTo(rx * 1.0, by + 0.075, rx * 0.25, by + 0.05); g.closePath(); }
       else { g.moveTo(-rx * 0.8, by + 0.02); g.quadraticCurveTo(0, by - 0.005, rx * 0.8, by + 0.02); g.lineTo(rx * 0.66, by + 0.06); g.quadraticCurveTo(0, by + 0.09, -rx * 0.66, by + 0.06); g.closePath(); }
       fillInk(g, col);
+    } else if (L.hat === 'crown') {
+      const C = () => { g.moveTo(-rx * 0.72, by + 0.02); g.lineTo(-rx * 0.85, by - 0.2); g.lineTo(-rx * 0.38, by - 0.08); g.lineTo(0, by - 0.24); g.lineTo(rx * 0.38, by - 0.08); g.lineTo(rx * 0.85, by - 0.2); g.lineTo(rx * 0.72, by + 0.02); g.closePath(); };
+      inkUnder(g, C, 0.6); g.beginPath(); C(); fillInk(g, col);
+      for (const px of [-rx * 0.45, 0, rx * 0.45]) { g.beginPath(); g.arc(px, by - 0.04, 0.018, 0, 7); fillInk(g, band, 0.005); }
+    } else if (L.hat === 'jester') {
+      const C = () => {
+        g.moveTo(-rx * 0.78, by + 0.02); g.quadraticCurveTo(-rx * 1.35, by - 0.24, -rx * 1.12, by - 0.02);
+        g.quadraticCurveTo(-rx * 0.6, by - 0.16, 0, by - 0.14);
+        g.quadraticCurveTo(rx * 0.6, by - 0.16, rx * 1.12, by - 0.02);
+        g.quadraticCurveTo(rx * 1.35, by - 0.24, rx * 0.78, by + 0.02); g.closePath();
+      };
+      inkUnder(g, C, 0.6); g.beginPath(); C(); fillInk(g, col);
+      for (const bx of [-rx * 1.12, rx * 1.12]) { g.beginPath(); g.arc(bx, by - 0.02, 0.028, 0, 7); fillInk(g, '#ffe45e', 0.006); }
+    } else if (L.hat === 'cylinder') {
+      lens(sd * 0.02, rx * 1.18, 0.028, 0.01, false);
+      const C = () => { g.moveTo(-rx * 0.65, by); g.lineTo(-rx * 0.58, by - 0.32); g.lineTo(rx * 0.58, by - 0.32); g.lineTo(rx * 0.65, by); g.closePath(); };
+      inkUnder(g, C, 0.6); g.beginPath(); C(); fillInk(g, col);
+      g.fillStyle = band; g.fillRect(-rx * 0.62, by - 0.06, rx * 1.24, 0.042);
+      lens(sd * 0.02, rx * 1.18, 0.028, 0.01, true);
+    } else if (L.hat === 'squarecap') {
+      const C = () => { g.moveTo(-rx * 0.82, by + 0.02); g.lineTo(-rx * 0.84, by - 0.15); g.lineTo(rx * 0.84, by - 0.15); g.lineTo(rx * 0.82, by + 0.02); g.closePath(); };
+      inkUnder(g, C, 0.6); g.beginPath(); C(); fillInk(g, col);
     }
   });
 }
